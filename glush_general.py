@@ -310,6 +310,8 @@ if HAS_TK:
             self.out = tk.Text(frm, width=62, height=12, font=("Consolas", 10),
                                state="disabled", bg="#f4f4f4", relief="solid", borderwidth=1)
             self.out.grid(row=row, column=0, columnspan=6, sticky="ew")
+            row += 1
+            ttk.Label(frm, text="by vltng", foreground="#999").grid(row=row, column=0, columnspan=6, sticky="e", pady=(4, 0))
 
         def add_section_row(self, from_, to, d_out, wall):
             row_index = len(self.section_rows)
