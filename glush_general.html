@@ -35,12 +35,24 @@
          padding: 14px 16px; font-family: Consolas, "Courier New", monospace; font-size: 13.5px; white-space: pre-wrap; line-height: 1.55; }
   .out:empty { display: none; }
   .brand { position: fixed; right: 12px; bottom: 8px; font-size: 12px; color: #9aa4b0; user-select: none; }
+  .tabs { display: flex; gap: 8px; margin: 0 0 14px; }
+  .tabs button { flex: 1; padding: 11px 10px; font-size: 15px; border: 1px solid #c5ced9; background: #fff;
+                 color: #334; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .tabs button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .hidden { display: none; }
+  select { width: 100%; padding: 8px 10px; font-size: 15px; border: 1px solid #c5ced9; border-radius: 6px; background: #fff; }
   .err { margin-top: 14px; background: #fdecec; border: 1px solid #f3b3b3; color: #9b1c1c;
          border-radius: 6px; padding: 10px 14px; font-size: 14px; display: none; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="tabs">
+    <button type="button" id="tabKill" class="active">Глушение скважины</button>
+    <button type="button" id="tabPull">Срыв колонны НКТ</button>
+  </div>
+
+  <div id="killMode">
   <div class="card">
     <h1>Расчёт плотности и объёма жидкости глушения</h1>
     <div class="sub">Объёмы считаются по геометрии: диаметр и толщина стенки колонны и НКТ, секции колонны по глубине</div>
@@ -106,6 +118,54 @@
     </div>
     <div class="err" id="err"></div>
     <div class="out" id="out"></div>
+  </div>
+  </div>
+
+  <div id="pullMode" class="hidden">
+    <div class="card">
+      <h1>Расчёт максимального веса для срыва колонны НКТ</h1>
+      <div class="sub">Допустимое растягивающее усилие по телу трубы и резьбовому соединению, собственный вес колонны</div>
+
+      <h2>Труба НКТ и сталь</h2>
+      <div class="row">
+        <label for="pD">Наружный диаметр НКТ, мм</label>
+        <input type="text" id="pD" inputmode="decimal" placeholder="напр. 73">
+        <label for="pT">Толщина стенки НКТ, мм</label>
+        <input type="text" id="pT" inputmode="decimal" placeholder="напр. 5,5">
+        <label for="pGrade">Группа прочности стали</label>
+        <select id="pGrade">
+          <option value="380">Д — 380 МПа</option>
+          <option value="500">К — 500 МПа</option>
+          <option value="550">Е — 550 МПа</option>
+          <option value="650">Л — 650 МПа</option>
+          <option value="750">М — 750 МПа</option>
+          <option value="custom">Другая (ввести предел текучести)</option>
+        </select>
+        <label for="pYield">Предел текучести стали, МПа</label>
+        <input type="text" id="pYield" inputmode="decimal" value="380" placeholder="напр. 380">
+        <label for="pSF">Коэффициент запаса прочности</label>
+        <input type="text" id="pSF" inputmode="decimal" value="1,5" placeholder="напр. 1,5">
+        <label for="pJoint">Прочность резьбового соединения, % от тела трубы</label>
+        <input type="text" id="pJoint" inputmode="decimal" value="100" placeholder="80–100">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Колонна НКТ и жидкость</h2>
+      <div class="row">
+        <label for="pLen">Длина колонны (глубина спуска), м</label>
+        <input type="text" id="pLen" inputmode="decimal" placeholder="напр. 1800">
+        <label for="pRho">Плотность жидкости в скважине, г/см³</label>
+        <input type="text" id="pRho" inputmode="decimal" value="1,0" placeholder="напр. 1,0">
+      </div>
+      <div class="hint">Собственный вес: масса 1 м трубы по геометрии × плотность стали 7,85 г/см³; в жидкости учитывается архимедова сила.</div>
+      <div class="buttons">
+        <button class="calc" id="pullCalcBtn" type="button">Рассчитать</button>
+        <button class="clear" id="pullClearBtn" type="button">Очистить</button>
+      </div>
+      <div class="err" id="pullErr"></div>
+      <div class="out" id="pullOut"></div>
+    </div>
   </div>
 </div>
 <div class="brand">by vltng</div>
@@ -257,6 +317,62 @@ function formatResult(r) {
   return lines.join('\n');
 }
 
+var STEEL_DENSITY = 7.85; // г/см3
+var G_ACCEL = 9.80665;
+
+// Срыв колонны НКТ: допустимое усилие на растяжение и вес колонны
+function computePull(opts) {
+  var D = opts.d, t = opts.wall, yieldMpa = opts.yieldMpa, sf = opts.sf,
+      jointFrac = opts.jointPct / 100, len = opts.length, rho = opts.rho;
+  if (D <= 0 || t <= 0) throw new Error('Диаметр и стенка НКТ должны быть больше нуля.');
+  if (D - 2 * t <= 0) throw new Error('Толщина стенки больше радиуса трубы.');
+  if (yieldMpa <= 0) throw new Error('Предел текучести должен быть больше нуля.');
+  if (sf <= 0) throw new Error('Коэффициент запаса прочности должен быть больше нуля.');
+  if (!(jointFrac > 0 && jointFrac <= 1)) throw new Error('Прочность соединения должна быть от 0 до 100 %.');
+  if (len <= 0) throw new Error('Длина колонны должна быть больше нуля.');
+  if (rho < 0 || rho >= STEEL_DENSITY) throw new Error('Плотность жидкости должна быть от 0 до 7,85 г/см³.');
+
+  var area = PI / 4 * (D * D - (D - 2 * t) * (D - 2 * t)); // мм2
+  var massPerM = area * 1e-6 * STEEL_DENSITY * 1000;        // кг/м
+  var yieldLoad = yieldMpa * area / 1000;                   // кН
+  var allowBody = yieldLoad / sf;
+  var allow = allowBody * jointFrac;
+  var buoyFactor = 1 - rho / STEEL_DENSITY;
+  var weightAir = massPerM * len * G_ACCEL / 1000;          // кН
+  var weightFluid = weightAir * buoyFactor;
+  var reserve = allow - weightFluid;
+  var maxLength = allow / (massPerM * buoyFactor * G_ACCEL / 1000);
+
+  return {
+    area: area, massPerM: massPerM, yieldMpa: yieldMpa, yieldLoad: yieldLoad,
+    allowBody: allowBody, jointPct: opts.jointPct, sf: sf, allow: allow,
+    length: len, rho: rho, weightAir: weightAir, weightFluid: weightFluid,
+    reserve: reserve, maxLength: maxLength
+  };
+}
+
+function formatPull(r) {
+  var knToT = function (kn) { return kn / 9.80665; };
+  return [
+    'Площадь сечения тела трубы:             ' + r.area.toFixed(1) + ' мм²',
+    'Вес 1 м трубы (в воздухе):              ' + r.massPerM.toFixed(2) + ' кг',
+    'Предел текучести стали:                 ' + r.yieldMpa.toFixed(0) + ' МПа',
+    '',
+    'Нагрузка по телу трубы (без запаса):    ' + r.yieldLoad.toFixed(1) + ' кН (' + knToT(r.yieldLoad).toFixed(1) + ' тс)',
+    'Допустимое усилие по телу трубы:        ' + r.allowBody.toFixed(1) + ' кН (' + knToT(r.allowBody).toFixed(1) + ' тс)',
+    'Допустимое усилие с учётом резьбы:      ' + r.allow.toFixed(1) + ' кН (' + knToT(r.allow).toFixed(1) + ' тс)',
+    '  (запас прочности ' + r.sf + ', прочность соединения ' + r.jointPct + '% от тела)',
+    '',
+    'Вес колонны ' + r.length + ' м в воздухе:            ' + r.weightAir.toFixed(1) + ' кН (' + knToT(r.weightAir).toFixed(2) + ' тс)',
+    'Вес колонны в жидкости (ρ=' + r.rho + '):        ' + r.weightFluid.toFixed(1) + ' кН (' + knToT(r.weightFluid).toFixed(2) + ' тс)',
+    '',
+    (r.reserve >= 0
+      ? 'Максимальная дополнительная нагрузка:   ' + r.reserve.toFixed(1) + ' кН (' + knToT(r.reserve).toFixed(2) + ' тс) — запас до допустимого'
+      : 'ВНИМАНИЕ: вес колонны в жидкости превышает допустимое усилие на ' + Math.abs(r.reserve).toFixed(1) + ' кН (' + knToT(Math.abs(r.reserve)).toFixed(2) + ' тс)!'),
+    'Макс. длина колонны по собственному весу: ' + r.maxLength.toFixed(1) + ' м'
+  ].join('\n');
+}
+
 // Интерфейс
 if (typeof document !== 'undefined') {
   var labels = {
@@ -372,6 +488,64 @@ if (typeof document !== 'undefined') {
 
   // Начальная строка секции
   addRow(0, '', 146, 5.5);
+
+  // Переключатель режимов
+  var tabKill = document.getElementById('tabKill');
+  var tabPull = document.getElementById('tabPull');
+  var killMode = document.getElementById('killMode');
+  var pullMode = document.getElementById('pullMode');
+  function setMode(mode) {
+    var isPull = mode === 'pull';
+    tabKill.classList.toggle('active', !isPull);
+    tabPull.classList.toggle('active', isPull);
+    killMode.classList.toggle('hidden', isPull);
+    pullMode.classList.toggle('hidden', !isPull);
+  }
+  tabKill.addEventListener('click', function () { setMode('kill'); });
+  tabPull.addEventListener('click', function () { setMode('pull'); });
+
+  var pGrade = document.getElementById('pGrade');
+  var pYield = document.getElementById('pYield');
+  function syncYield() {
+    if (pGrade.value !== 'custom') pYield.value = pGrade.value;
+  }
+  pGrade.addEventListener('change', function () {
+    if (pGrade.value !== 'custom') pYield.value = pGrade.value;
+    else pYield.focus();
+  });
+
+  var pullErr = document.getElementById('pullErr');
+  var pullOut = document.getElementById('pullOut');
+  document.getElementById('pullCalcBtn').addEventListener('click', function () {
+    pullErr.style.display = 'none';
+    try {
+      var d = parseFloatRu(document.getElementById('pD').value, 'наружный диаметр НКТ');
+      var wall = parseFloatRu(document.getElementById('pT').value, 'толщина стенки НКТ');
+      var yieldMpa = parseFloatRu(pYield.value, 'предел текучести стали');
+      var sf = parseFloatRu(document.getElementById('pSF').value, 'коэффициент запаса прочности');
+      var jointPct = parseFloatRu(document.getElementById('pJoint').value, 'прочность резьбового соединения');
+      var len = parseFloatRu(document.getElementById('pLen').value, 'длина колонны');
+      var rho = parseFloatRu(document.getElementById('pRho').value, 'плотность жидкости');
+      var r = computePull({ d: d, wall: wall, yieldMpa: yieldMpa, sf: sf,
+        jointPct: jointPct, length: len, rho: rho });
+      pullOut.textContent = formatPull(r);
+    } catch (err) {
+      pullOut.textContent = '';
+      pullErr.textContent = err.message;
+      pullErr.style.display = 'block';
+    }
+  });
+
+  document.getElementById('pullClearBtn').addEventListener('click', function () {
+    ['pD', 'pT', 'pLen'].forEach(function (id) { document.getElementById(id).value = ''; });
+    pGrade.value = '380';
+    pYield.value = '380';
+    document.getElementById('pSF').value = '1,5';
+    document.getElementById('pJoint').value = '100';
+    document.getElementById('pRho').value = '1,0';
+    pullOut.textContent = '';
+    pullErr.style.display = 'none';
+  });
 }
 </script>
 </body>

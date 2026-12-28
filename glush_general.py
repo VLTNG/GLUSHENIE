@@ -180,6 +180,85 @@ def format_result(r):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- расчёт срыва НКТ ---
+STEEL_DENSITY = 7.85      # г/см3
+G_ACCEL = 9.80665         # м/с2
+
+
+def compute_pull(d, wall, yield_mpa, sf, joint_pct, length, rho):
+    """Допустимое растягивающее усилие на колонну НКТ и её собственный вес.
+
+    d, wall — наружный диаметр и толщина стенки, мм;
+    yield_mpa — предел текучести стали, МПа; sf — коэффициент запаса;
+    joint_pct — прочность резьбового соединения, % от тела трубы;
+    length — длина колонны, м; rho — плотность жидкости, г/см3.
+    """
+    if d <= 0 or wall <= 0:
+        raise ValueError("Диаметр и стенка НКТ должны быть больше нуля.")
+    if d - 2 * wall <= 0:
+        raise ValueError("Толщина стенки больше радиуса трубы.")
+    if yield_mpa <= 0:
+        raise ValueError("Предел текучести должен быть больше нуля.")
+    if sf <= 0:
+        raise ValueError("Коэффициент запаса прочности должен быть больше нуля.")
+    if not (0 < joint_pct <= 100):
+        raise ValueError("Прочность соединения должна быть от 0 до 100 %.")
+    if length <= 0:
+        raise ValueError("Длина колонны должна быть больше нуля.")
+    if rho < 0 or rho >= STEEL_DENSITY:
+        raise ValueError("Плотность жидкости должна быть от 0 до 7,85 г/см³.")
+
+    area = math.pi / 4.0 * (d * d - (d - 2 * wall) ** 2)    # мм2
+    mass_per_m = area * 1e-6 * STEEL_DENSITY * 1000         # кг/м
+    yield_load = yield_mpa * area / 1000.0                  # кН
+    allow_body = yield_load / sf
+    allow = allow_body * joint_pct / 100.0
+    buoy_factor = 1 - rho / STEEL_DENSITY
+    weight_air = mass_per_m * length * G_ACCEL / 1000.0     # кН
+    weight_fluid = weight_air * buoy_factor
+    reserve = allow - weight_fluid
+    max_length = allow / (mass_per_m * buoy_factor * G_ACCEL / 1000.0)
+
+    return {
+        "area": area, "mass_per_m": mass_per_m, "yield_mpa": yield_mpa,
+        "yield_load": yield_load, "allow_body": allow_body, "joint_pct": joint_pct,
+        "sf": sf, "allow": allow, "length": length, "rho": rho,
+        "weight_air": weight_air, "weight_fluid": weight_fluid,
+        "reserve": reserve, "max_length": max_length,
+    }
+
+
+def format_pull(r):
+    def t(kn):
+        return kn / 9.80665
+    lines = [
+        f"Площадь сечения тела трубы:             {r['area']:.1f} мм²",
+        f"Вес 1 м трубы (в воздухе):              {r['mass_per_m']:.2f} кг",
+        f"Предел текучести стали:                 {r['yield_mpa']:.0f} МПа",
+        "",
+        f"Нагрузка по телу трубы (без запаса):    {r['yield_load']:.1f} кН ({t(r['yield_load']):.1f} тс)",
+        f"Допустимое усилие по телу трубы:        {r['allow_body']:.1f} кН ({t(r['allow_body']):.1f} тс)",
+        f"Допустимое усилие с учётом резьбы:      {r['allow']:.1f} кН ({t(r['allow']):.1f} тс)",
+        f"  (запас прочности {r['sf']}, прочность соединения {r['joint_pct']}% от тела)",
+        "",
+        f"Вес колонны {r['length']} м в воздухе:            {r['weight_air']:.1f} кН ({t(r['weight_air']):.2f} тс)",
+        f"Вес колонны в жидкости (ρ={r['rho']}):        {r['weight_fluid']:.1f} кН ({t(r['weight_fluid']):.2f} тс)",
+        "",
+    ]
+    if r["reserve"] >= 0:
+        lines.append(
+            f"Максимальная дополнительная нагрузка:   {r['reserve']:.1f} кН "
+            f"({t(r['reserve']):.2f} тс) — запас до допустимого"
+        )
+    else:
+        lines.append(
+            f"ВНИМАНИЕ: вес колонны в жидкости превышает допустимое усилие на "
+            f"{abs(r['reserve']):.1f} кН ({t(abs(r['reserve'])):.2f} тс)!"
+        )
+    lines.append(f"Макс. длина колонны по собственному весу: {r['max_length']:.1f} м")
+    return "\n".join(lines)
+
+
 if HAS_TK:
     class SectionRow:
         """Строка таблицы секций колонны."""
@@ -224,8 +303,12 @@ if HAS_TK:
             self.title("Расчёт глушения скважины — glush_general")
             self.resizable(False, False)
 
-            frm = ttk.Frame(self, padding=14)
-            frm.grid(row=0, column=0)
+            self.notebook = ttk.Notebook(self)
+            self.notebook.pack(fill="both", expand=True)
+            frm = ttk.Frame(self.notebook, padding=14)
+            self.notebook.add(frm, text="Глушение скважины")
+            pull_tab = ttk.Frame(self.notebook, padding=14)
+            self.notebook.add(pull_tab, text="Срыв колонны НКТ")
 
             ttk.Label(frm, text="Расчёт плотности и объёма жидкости глушения",
                       font=("Segoe UI", 12, "bold")).grid(row=0, column=0, columnspan=6, sticky="w")
@@ -312,6 +395,101 @@ if HAS_TK:
             self.out.grid(row=row, column=0, columnspan=6, sticky="ew")
             row += 1
             ttk.Label(frm, text="by vltng", foreground="#999").grid(row=row, column=0, columnspan=6, sticky="e", pady=(4, 0))
+            self.build_pull_tab(pull_tab)
+
+        def build_pull_tab(self, tab):
+            self.pull_vars = {}
+            ttk.Label(tab, text="Расчёт максимального веса для срыва колонны НКТ",
+                      font=("Segoe UI", 12, "bold")).grid(row=0, column=0, columnspan=4, sticky="w")
+            ttk.Label(tab, text="Допустимое растягивающее усилие по телу трубы и резьбе, собственный вес колонны",
+                      foreground="#555").grid(row=1, column=0, columnspan=4, sticky="w", pady=(2, 10))
+            row = 2
+
+            grade_map = {
+                "Д — 380 МПа": "380",
+                "К — 500 МПа": "500",
+                "Е — 550 МПа": "550",
+                "Л — 650 МПа": "650",
+                "М — 750 МПа": "750",
+            }
+
+            def add_entry(key, label, default=""):
+                nonlocal row
+                ttk.Label(tab, text=label).grid(row=row, column=0, columnspan=3, sticky="w", pady=2)
+                var = tk.StringVar(value=default)
+                ttk.Entry(tab, textvariable=var, width=12).grid(row=row, column=3, sticky="e", pady=2)
+                self.pull_vars[key] = var
+                row += 1
+
+            add_entry("pD", "Наружный диаметр НКТ, мм")
+            add_entry("pT", "Толщина стенки НКТ, мм")
+
+            ttk.Label(tab, text="Группа прочности стали").grid(row=row, column=0, columnspan=3, sticky="w", pady=2)
+            grade_var = tk.StringVar(value="Д — 380 МПа")
+            grade_box = ttk.Combobox(tab, textvariable=grade_var, values=list(grade_map),
+                                     state="readonly", width=10)
+            grade_box.grid(row=row, column=3, sticky="e", pady=2)
+            row += 1
+
+            ttk.Label(tab, text="Предел текучести стали, МПа").grid(row=row, column=0, columnspan=3, sticky="w", pady=2)
+            yield_var = tk.StringVar(value="380")
+            ttk.Entry(tab, textvariable=yield_var, width=12).grid(row=row, column=3, sticky="e", pady=2)
+            self.pull_vars["pYield"] = yield_var
+            row += 1
+
+            def on_grade(_event=None):
+                val = grade_map.get(grade_var.get())
+                if val is not None:
+                    yield_var.set(val)
+            grade_box.bind("<<ComboboxSelected>>", on_grade)
+
+            add_entry("pSF", "Коэффициент запаса прочности", "1,5")
+            add_entry("pJoint", "Прочность резьбового соединения, % от тела трубы", "100")
+            add_entry("pLen", "Длина колонны (глубина спуска), м")
+            add_entry("pRho", "Плотность жидкости в скважине, г/см³", "1,0")
+
+            ttk.Label(tab, text="Масса 1 м трубы по геометрии, сталь 7,85 г/см³; в жидкости учитывается архимедова сила.",
+                      foreground="#777").grid(row=row, column=0, columnspan=4, sticky="w", pady=(4, 8))
+            row += 1
+
+            btns = ttk.Frame(tab)
+            btns.grid(row=row, column=0, columnspan=4, pady=(0, 8), sticky="ew")
+            ttk.Button(btns, text="Рассчитать", command=self.pull_calc).pack(side="left")
+            ttk.Button(btns, text="Очистить", command=self.pull_clear).pack(side="left", padx=6)
+            row += 1
+
+            self.pull_out = tk.Text(tab, width=62, height=13, font=("Consolas", 10),
+                                    state="disabled", bg="#f4f4f4", relief="solid", borderwidth=1)
+            self.pull_out.grid(row=row, column=0, columnspan=4, sticky="ew")
+            row += 1
+            ttk.Label(tab, text="by vltng", foreground="#999").grid(row=row, column=0, columnspan=4, sticky="e", pady=(4, 0))
+
+        def pull_calc(self):
+            labels = {
+                "pD": "наружный диаметр НКТ", "pT": "толщина стенки НКТ",
+                "pYield": "предел текучести стали", "pSF": "коэффициент запаса прочности",
+                "pJoint": "прочность резьбового соединения", "pLen": "длина колонны",
+                "pRho": "плотность жидкости",
+            }
+            try:
+                vals = {k: parse_float(self.pull_vars[k].get(), labels[k]) for k in labels}
+                res = compute_pull(vals["pD"], vals["pT"], vals["pYield"], vals["pSF"],
+                                   vals["pJoint"], vals["pLen"], vals["pRho"])
+            except ValueError as err:
+                messagebox.showwarning("Проверьте ввод", str(err))
+                return
+            self.pull_out.configure(state="normal")
+            self.pull_out.delete("1.0", "end")
+            self.pull_out.insert("1.0", format_pull(res))
+            self.pull_out.configure(state="disabled")
+
+        def pull_clear(self):
+            defaults = {"pSF": "1,5", "pJoint": "100", "pYield": "380", "pRho": "1,0"}
+            for k, var in self.pull_vars.items():
+                var.set(defaults.get(k, ""))
+            self.pull_out.configure(state="normal")
+            self.pull_out.delete("1.0", "end")
+            self.pull_out.configure(state="disabled")
 
         def add_section_row(self, from_, to, d_out, wall):
             row_index = len(self.section_rows)
