@@ -124,41 +124,64 @@
   <div id="pullMode" class="hidden">
     <div class="card">
       <h1>Расчёт максимального веса для срыва колонны НКТ</h1>
-      <div class="sub">Допустимое растягивающее усилие по телу трубы и резьбовому соединению, собственный вес колонны</div>
+      <div class="sub">Компоновка из разных труб (диаметр, стенка, группа стали, СПО), вес ЭЦН, кабеля, пакера и кабельного ввода</div>
 
-      <h2>Труба НКТ и сталь</h2>
-      <div class="row">
-        <label for="pD">Наружный диаметр НКТ, мм</label>
-        <input type="text" id="pD" inputmode="decimal" placeholder="напр. 73">
-        <label for="pT">Толщина стенки НКТ, мм</label>
-        <input type="text" id="pT" inputmode="decimal" placeholder="напр. 5,5">
-        <label for="pGrade">Группа прочности стали</label>
-        <select id="pGrade">
-          <option value="380">Д — 380 МПа</option>
-          <option value="500">К — 500 МПа</option>
-          <option value="550">Е — 550 МПа</option>
-          <option value="650">Л — 650 МПа</option>
-          <option value="750">М — 750 МПа</option>
-          <option value="custom">Другая (ввести предел текучести)</option>
-        </select>
-        <label for="pYield">Предел текучести стали, МПа</label>
-        <input type="text" id="pYield" inputmode="decimal" value="380" placeholder="напр. 380">
-        <label for="pSF">Коэффициент запаса прочности</label>
-        <input type="text" id="pSF" inputmode="decimal" value="1,5" placeholder="напр. 1,5">
-        <label for="pJoint">Прочность резьбового соединения, % от тела трубы</label>
-        <input type="text" id="pJoint" inputmode="decimal" value="100" placeholder="80–100">
-      </div>
+      <h2>Секции колонны НКТ (сверху вниз)</h2>
+      <table>
+        <thead>
+          <tr><th>Группа</th><th>Ø, мм</th><th>Стенка, мм</th><th>Длина, м</th><th>СПО</th><th></th></tr>
+        </thead>
+        <tbody id="pullSectionBody"></tbody>
+      </table>
+      <button class="add" id="pullAddSection" type="button">+ Добавить секцию НКТ</button>
+      <div class="hint">Например: 73Е 600 м + 73Д 500 м + 60Д 200 м. СПО — число спуско-подъёмных операций, снижает прочность резьбы по таблице ниже.</div>
     </div>
 
     <div class="card">
-      <h2>Колонна НКТ и жидкость</h2>
+      <h2>Справочник сталей (показатели можно менять)</h2>
+      <table>
+        <thead>
+          <tr><th>Группа</th><th>Предел текучести, МПа</th><th>Прочность резьбы, % от тела</th><th></th></tr>
+        </thead>
+        <tbody id="steelBody"></tbody>
+      </table>
+      <button class="add" id="steelAddRow" type="button">+ Добавить группу</button>
+      <div class="hint">Начальные значения примерные (Д 380, К 500, Е 550, Л 650, М 750 МПа) — сверяйтесь со своими таблицами и правьте.</div>
+    </div>
+
+    <div class="card">
+      <h2>Прочность резьбы от числа СПО</h2>
+      <table>
+        <thead>
+          <tr><th>СПО</th><th>Прочность резьбы, % от новой</th><th></th></tr>
+        </thead>
+        <tbody id="spoBody"></tbody>
+      </table>
+      <button class="add" id="spoAddRow" type="button">+ Добавить строку</button>
+      <div class="hint">Примерные значения (0 СПО — 100 %, 4 — 95 %, 10 — 85 %); между точками — линейная интерполяция. Редактируются.</div>
+    </div>
+
+    <div class="card">
+      <h2>Оборудование, жидкость и запас</h2>
       <div class="row">
-        <label for="pLen">Длина колонны (глубина спуска), м</label>
-        <input type="text" id="pLen" inputmode="decimal" placeholder="напр. 1800">
+        <label for="pPacker">Вес пакера, кг</label>
+        <input type="text" id="pPacker" inputmode="decimal" value="0" placeholder="напр. 120">
+        <label for="pEspStages">Число ступеней ЭЦН</label>
+        <input type="text" id="pEspStages" inputmode="decimal" value="0" placeholder="напр. 20">
+        <label for="pEspStage">Вес одной ступени ЭЦН, кг</label>
+        <input type="text" id="pEspStage" inputmode="decimal" value="0" placeholder="напр. 8">
+        <label for="pCableEntry">Вес кабельного ввода, кг</label>
+        <input type="text" id="pCableEntry" inputmode="decimal" value="0" placeholder="напр. 20">
+        <label for="pCablePerM">Вес 1 м кабеля, кг/м</label>
+        <input type="text" id="pCablePerM" inputmode="decimal" value="0" placeholder="напр. 0,5">
+        <label for="pCableLen">Длина кабеля, м (пусто = длина колонны)</label>
+        <input type="text" id="pCableLen" inputmode="decimal" placeholder="авто">
         <label for="pRho">Плотность жидкости в скважине, г/см³</label>
         <input type="text" id="pRho" inputmode="decimal" value="1,0" placeholder="напр. 1,0">
+        <label for="pSF">Коэффициент запаса прочности</label>
+        <input type="text" id="pSF" inputmode="decimal" value="1,5" placeholder="напр. 1,5">
       </div>
-      <div class="hint">Собственный вес: масса 1 м трубы по геометрии × плотность стали 7,85 г/см³; в жидкости учитывается архимедова сила.</div>
+      <div class="hint">Вес трубы 1 м = площадь тела × сталь 7,85 г/см³. В жидкости все стальные элементы учитываются с архимедовой силой (1 − ρ/7,85).</div>
       <div class="buttons">
         <button class="calc" id="pullCalcBtn" type="button">Рассчитать</button>
         <button class="clear" id="pullClearBtn" type="button">Очистить</button>
@@ -320,57 +343,134 @@ function formatResult(r) {
 var STEEL_DENSITY = 7.85; // г/см3
 var G_ACCEL = 9.80665;
 
-// Срыв колонны НКТ: допустимое усилие на растяжение и вес колонны
-function computePull(opts) {
-  var D = opts.d, t = opts.wall, yieldMpa = opts.yieldMpa, sf = opts.sf,
-      jointFrac = opts.jointPct / 100, len = opts.length, rho = opts.rho;
-  if (D <= 0 || t <= 0) throw new Error('Диаметр и стенка НКТ должны быть больше нуля.');
-  if (D - 2 * t <= 0) throw new Error('Толщина стенки больше радиуса трубы.');
-  if (yieldMpa <= 0) throw new Error('Предел текучести должен быть больше нуля.');
-  if (sf <= 0) throw new Error('Коэффициент запаса прочности должен быть больше нуля.');
-  if (!(jointFrac > 0 && jointFrac <= 1)) throw new Error('Прочность соединения должна быть от 0 до 100 %.');
-  if (len <= 0) throw new Error('Длина колонны должна быть больше нуля.');
-  if (rho < 0 || rho >= STEEL_DENSITY) throw new Error('Плотность жидкости должна быть от 0 до 7,85 г/см³.');
+// ---- Срыв колонны НКТ: компоновка, справочник сталей, СПО, оборудование ----
+var STEEL_DENSITY = 7.85; // г/см3
+var G_ACCEL = 9.80665;
 
-  var area = PI / 4 * (D * D - (D - 2 * t) * (D - 2 * t)); // мм2
-  var massPerM = area * 1e-6 * STEEL_DENSITY * 1000;        // кг/м
-  var yieldLoad = yieldMpa * area / 1000;                   // кН
-  var allowBody = yieldLoad / sf;
-  var allow = allowBody * jointFrac;
-  var buoyFactor = 1 - rho / STEEL_DENSITY;
-  var weightAir = massPerM * len * G_ACCEL / 1000;          // кН
-  var weightFluid = weightAir * buoyFactor;
-  var reserve = allow - weightFluid;
-  var maxLength = allow / (massPerM * buoyFactor * G_ACCEL / 1000);
+function spoFactor(spo, spoTable) {
+  if (!spoTable.length) throw new Error('Добавьте хотя бы одну строку в таблицу прочности резьбы от СПО.');
+  var sorted = spoTable.slice().sort(function (x, y) { return x.spo - y.spo; });
+  if (spo <= sorted[0].spo) return sorted[0].pct / 100;
+  var last = sorted[sorted.length - 1];
+  if (spo >= last.spo) return last.pct / 100;
+  for (var i = 1; i < sorted.length; i++) {
+    if (spo <= sorted[i].spo) {
+      var a = sorted[i - 1], b = sorted[i];
+      var k = (spo - a.spo) / (b.spo - a.spo);
+      return (a.pct + (b.pct - a.pct) * k) / 100;
+    }
+  }
+  return last.pct / 100;
+}
+
+function computePullAssembly(opts) {
+  if (!opts.sections.length) throw new Error('Добавьте хотя бы одну секцию НКТ.');
+  if (!opts.steels.length) throw new Error('Добавьте хотя бы одну группу стали в справочник.');
+  var steels = {};
+  opts.steels.forEach(function (st, idx) {
+    if (!st.name) throw new Error('Справочник сталей, строка ' + (idx + 1) + ': укажите группу.');
+    if (steels[st.name]) throw new Error('Справочник сталей: группа «' + st.name + '» указана дважды.');
+    if (!(st.yieldMpa > 0)) throw new Error('Сталь ' + st.name + ': предел текучести должен быть больше нуля.');
+    if (!(st.jointPct > 0 && st.jointPct <= 100)) throw new Error('Сталь ' + st.name + ': прочность резьбы должна быть от 0 до 100 %.');
+    steels[st.name] = st;
+  });
+  if (!(opts.sf > 0)) throw new Error('Коэффициент запаса прочности должен быть больше нуля.');
+  if (opts.rho < 0 || opts.rho >= STEEL_DENSITY) throw new Error('Плотность жидкости должна быть от 0 до 7,85 г/см³.');
+  ['packerKg', 'espStages', 'espStageKg', 'cableEntryKg', 'cableKgPerM'].forEach(function (k) {
+    if (opts[k] < 0) throw new Error('Значения оборудования не могут быть отрицательными.');
+  });
+
+  var buoy = 1 - opts.rho / STEEL_DENSITY;
+  var totalLen = 0;
+  var sections = opts.sections.map(function (sec, idx) {
+    var n = idx + 1;
+    var st = steels[sec.grade];
+    if (!st) throw new Error('Секция ' + n + ': группа стали «' + sec.grade + '» не найдена в справочнике.');
+    if (sec.d <= 0 || sec.wall <= 0) throw new Error('Секция ' + n + ': диаметр и стенка должны быть больше нуля.');
+    if (sec.d - 2 * sec.wall <= 0) throw new Error('Секция ' + n + ': толщина стенки больше радиуса трубы.');
+    if (sec.length <= 0) throw new Error('Секция ' + n + ': длина должна быть больше нуля.');
+    if (sec.spo < 0) throw new Error('Секция ' + n + ': число СПО не может быть отрицательным.');
+
+    var inner = sec.d - 2 * sec.wall;
+    var area = PI / 4 * (sec.d * sec.d - inner * inner);
+    var massPerM = area * 1e-6 * STEEL_DENSITY * 1000;
+    var weightAir = massPerM * sec.length * G_ACCEL / 1000; // кН
+    var yieldLoad = st.yieldMpa * area / 1000;
+    var spoFrac = spoFactor(sec.spo, opts.spoTable);
+    var threadPct = st.jointPct * spoFrac;
+    var allow = yieldLoad / opts.sf * threadPct / 100;
+    totalLen += sec.length;
+    return {
+      grade: sec.grade, d: sec.d, wall: sec.wall, inner: inner, length: sec.length,
+      spo: sec.spo, area: area, massPerM: massPerM, weightAir: weightAir,
+      yieldLoad: yieldLoad, threadPct: threadPct, allow: allow,
+      weightFluid: weightAir * buoy
+    };
+  });
+
+  var cableLength = opts.cableLength === null ? totalLen : opts.cableLength;
+  if (cableLength < 0) throw new Error('Длина кабеля не может быть отрицательной.');
+  var packerKg = opts.packerKg;
+  var espKg = opts.espStages * opts.espStageKg;
+  var cableKg = opts.cableKgPerM * cableLength;
+  var equipKg = packerKg + espKg + opts.cableEntryKg + cableKg;
+
+  var sectionWeightAir = 0;
+  sections.forEach(function (x) { sectionWeightAir += x.weightAir; });
+  var equipAir = equipKg * G_ACCEL / 1000;
+  var totalAir = sectionWeightAir + equipAir;
+  var totalFluid = totalAir * buoy;
+
+  // Максимальное усилие на крюке: в каждой секции растяжение = F − вес вышележащего
+  var weightAboveFluid = 0;
+  var maxHook = Infinity, limitIdx = -1;
+  sections.forEach(function (x, idx) {
+    var limit = x.allow + weightAboveFluid;
+    if (limit < maxHook) { maxHook = limit; limitIdx = idx; }
+    weightAboveFluid += x.weightFluid;
+  });
+  var reserve = maxHook - totalFluid;
 
   return {
-    area: area, massPerM: massPerM, yieldMpa: yieldMpa, yieldLoad: yieldLoad,
-    allowBody: allowBody, jointPct: opts.jointPct, sf: sf, allow: allow,
-    length: len, rho: rho, weightAir: weightAir, weightFluid: weightFluid,
-    reserve: reserve, maxLength: maxLength
+    sections: sections, sf: opts.sf, rho: opts.rho, buoy: buoy,
+    packerKg: packerKg, espStages: opts.espStages, espStageKg: opts.espStageKg,
+    espKg: espKg, cableEntryKg: opts.cableEntryKg, cableKgPerM: opts.cableKgPerM,
+    cableLength: cableLength, cableKg: cableKg, equipKg: equipKg,
+    totalWeightAirKg: totalAir / G_ACCEL * 1000,
+    totalAir: totalAir, totalFluid: totalFluid,
+    maxHook: maxHook, limitIdx: limitIdx, reserve: reserve
   };
 }
 
 function formatPull(r) {
-  var knToT = function (kn) { return kn / 9.80665; };
-  return [
-    'Площадь сечения тела трубы:             ' + r.area.toFixed(1) + ' мм²',
-    'Вес 1 м трубы (в воздухе):              ' + r.massPerM.toFixed(2) + ' кг',
-    'Предел текучести стали:                 ' + r.yieldMpa.toFixed(0) + ' МПа',
+  var ts = function (kn) { return kn / 9.80665; };
+  var kgToKn = function (kg) { return kg * G_ACCEL / 1000; };
+  var lines = ['Секции НКТ (сверху вниз):'];
+  r.sections.forEach(function (s, i) {
+    lines.push('  ' + (i + 1) + ') ' + s.grade + ' ' + s.d + '×' + s.wall + '×' + s.length + ' м, СПО ' + s.spo +
+      ': вес ' + (s.weightAir / G_ACCEL).toFixed(2) + ' т, допустимое ' + s.allow.toFixed(1) +
+      ' кН (' + ts(s.allow).toFixed(1) + ' тс), резьба ' + s.threadPct.toFixed(0) + '%');
+  });
+  lines.push(
     '',
-    'Нагрузка по телу трубы (без запаса):    ' + r.yieldLoad.toFixed(1) + ' кН (' + knToT(r.yieldLoad).toFixed(1) + ' тс)',
-    'Допустимое усилие по телу трубы:        ' + r.allowBody.toFixed(1) + ' кН (' + knToT(r.allowBody).toFixed(1) + ' тс)',
-    'Допустимое усилие с учётом резьбы:      ' + r.allow.toFixed(1) + ' кН (' + knToT(r.allow).toFixed(1) + ' тс)',
-    '  (запас прочности ' + r.sf + ', прочность соединения ' + r.jointPct + '% от тела)',
+    'Масса НКТ:                    ' + (r.sections.reduce(function (a, x) { return a + x.weightAir; }, 0) / G_ACCEL).toFixed(2) + ' т',
+    'Пакер:                        ' + r.packerKg.toFixed(1) + ' кг',
+    'ЭЦН (' + r.espStages.toFixed(0) + ' ступ. × ' + r.espStageKg.toFixed(1) + ' кг): ' + r.espKg.toFixed(1) + ' кг',
+    'Кабельный ввод:               ' + r.cableEntryKg.toFixed(1) + ' кг',
+    'Кабель (' + r.cableLength.toFixed(0) + ' м × ' + r.cableKgPerM.toFixed(2) + ' кг/м): ' + r.cableKg.toFixed(1) + ' кг',
+    'Итого на воздухе:             ' + r.totalAir.toFixed(1) + ' кН (' + ts(r.totalAir).toFixed(2) + ' тс)',
+    'Вес в жидкости (ρ=' + r.rho + '):     ' + r.totalFluid.toFixed(1) + ' кН (' + ts(r.totalFluid).toFixed(2) + ' тс)',
     '',
-    'Вес колонны ' + r.length + ' м в воздухе:            ' + r.weightAir.toFixed(1) + ' кН (' + knToT(r.weightAir).toFixed(2) + ' тс)',
-    'Вес колонны в жидкости (ρ=' + r.rho + '):        ' + r.weightFluid.toFixed(1) + ' кН (' + knToT(r.weightFluid).toFixed(2) + ' тс)',
-    '',
-    (r.reserve >= 0
-      ? 'Максимальная дополнительная нагрузка:   ' + r.reserve.toFixed(1) + ' кН (' + knToT(r.reserve).toFixed(2) + ' тс) — запас до допустимого'
-      : 'ВНИМАНИЕ: вес колонны в жидкости превышает допустимое усилие на ' + Math.abs(r.reserve).toFixed(1) + ' кН (' + knToT(Math.abs(r.reserve)).toFixed(2) + ' тс)!'),
-    'Макс. длина колонны по собственному весу: ' + r.maxLength.toFixed(1) + ' м'
-  ].join('\n');
+    'Максимальное усилие на крюке:  ' + r.maxHook.toFixed(1) + ' кН (' + ts(r.maxHook).toFixed(1) + ' тс)',
+    '  лимит по секции ' + (r.limitIdx + 1) + ' (сверху вниз)'
+  );
+  if (r.reserve >= 0) {
+    lines.push('Доп. нагрузка сверх веса:      ' + r.reserve.toFixed(1) + ' кН (' + ts(r.reserve).toFixed(2) + ' тс) — запас до допустимого');
+  } else {
+    lines.push('ВНИМАНИЕ: вес колонны в жидкости превышает допустимое усилие на ' +
+      Math.abs(r.reserve).toFixed(1) + ' кН (' + ts(Math.abs(r.reserve)).toFixed(2) + ' тс)!');
+  }
+  return lines.join('\n');
 }
 
 // Интерфейс
@@ -504,30 +604,134 @@ if (typeof document !== 'undefined') {
   tabKill.addEventListener('click', function () { setMode('kill'); });
   tabPull.addEventListener('click', function () { setMode('pull'); });
 
-  var pGrade = document.getElementById('pGrade');
-  var pYield = document.getElementById('pYield');
-  function syncYield() {
-    if (pGrade.value !== 'custom') pYield.value = pGrade.value;
-  }
-  pGrade.addEventListener('change', function () {
-    if (pGrade.value !== 'custom') pYield.value = pGrade.value;
-    else pYield.focus();
-  });
-
   var pullErr = document.getElementById('pullErr');
   var pullOut = document.getElementById('pullOut');
+  var pullSectionsBody = document.getElementById('pullSectionBody');
+  var steelBody = document.getElementById('steelBody');
+  var spoBody = document.getElementById('spoBody');
+
+  function addPullSection(grade, d, wall, len, spo) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" class="ps-grade" placeholder="Д" style="width:52px"></td>' +
+      '<td><input type="text" inputmode="decimal" class="ps-d" placeholder="73"></td>' +
+      '<td><input type="text" inputmode="decimal" class="ps-w" placeholder="5,5"></td>' +
+      '<td><input type="text" inputmode="decimal" class="ps-l" placeholder="600"></td>' +
+      '<td><input type="text" inputmode="decimal" class="ps-spo" placeholder="0" style="width:56px"></td>' +
+      '<td><button type="button" class="del" title="Удалить секцию">×</button></td>';
+    pullSectionsBody.appendChild(tr);
+    tr.querySelector('.ps-grade').value = grade || 'Д';
+    tr.querySelector('.ps-d').value = d || '';
+    tr.querySelector('.ps-w').value = wall || '';
+    tr.querySelector('.ps-l').value = len || '';
+    tr.querySelector('.ps-spo').value = spo !== undefined ? spo : '0';
+    tr.querySelector('.del').addEventListener('click', function () {
+      if (pullSectionsBody.children.length > 1) pullSectionsBody.removeChild(tr);
+    });
+  }
+
+  function addSteelRow(name, yieldMpa, jointPct) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" class="st-name" placeholder="Д" style="width:70px"></td>' +
+      '<td><input type="text" inputmode="decimal" class="st-yield" placeholder="380"></td>' +
+      '<td><input type="text" inputmode="decimal" class="st-joint" placeholder="100"></td>' +
+      '<td><button type="button" class="del" title="Удалить группу">×</button></td>';
+    steelBody.appendChild(tr);
+    tr.querySelector('.st-name').value = name !== undefined ? name : '';
+    tr.querySelector('.st-yield').value = yieldMpa !== undefined ? yieldMpa : '';
+    tr.querySelector('.st-joint').value = jointPct !== undefined ? jointPct : '';
+    tr.querySelector('.del').addEventListener('click', function () {
+      if (steelBody.children.length > 1) steelBody.removeChild(tr);
+    });
+  }
+
+  function addSpoRow(spo, pct) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" inputmode="decimal" class="spo-n" placeholder="0" style="width:80px"></td>' +
+      '<td><input type="text" inputmode="decimal" class="spo-p" placeholder="100"></td>' +
+      '<td><button type="button" class="del" title="Удалить строку">×</button></td>';
+    spoBody.appendChild(tr);
+    tr.querySelector('.spo-n').value = spo !== undefined ? spo : '';
+    tr.querySelector('.spo-p').value = pct !== undefined ? pct : '';
+    tr.querySelector('.del').addEventListener('click', function () {
+      if (spoBody.children.length > 1) spoBody.removeChild(tr);
+    });
+  }
+
+  function readPullSections() {
+    var out = [];
+    for (var i = 0; i < pullSectionsBody.children.length; i++) {
+      var tr = pullSectionsBody.children[i];
+      var any = false;
+      ['.ps-grade', '.ps-d', '.ps-w', '.ps-l', '.ps-spo'].forEach(function (sel) {
+        if (tr.querySelector(sel).value.trim()) any = true;
+      });
+      if (!any) continue;
+      var n = i + 1;
+      out.push({
+        grade: tr.querySelector('.ps-grade').value.trim(),
+        d: parseFloatRu(tr.querySelector('.ps-d').value, 'секция НКТ ' + n + ', диаметр'),
+        wall: parseFloatRu(tr.querySelector('.ps-w').value, 'секция НКТ ' + n + ', стенка'),
+        length: parseFloatRu(tr.querySelector('.ps-l').value, 'секция НКТ ' + n + ', длина'),
+        spo: parseFloatRu(tr.querySelector('.ps-spo').value, 'секция НКТ ' + n + ', СПО')
+      });
+    }
+    return out;
+  }
+
+  function readSteels() {
+    var out = [];
+    for (var i = 0; i < steelBody.children.length; i++) {
+      var tr = steelBody.children[i];
+      var name = tr.querySelector('.st-name').value.trim();
+      if (!name && !tr.querySelector('.st-yield').value.trim() && !tr.querySelector('.st-joint').value.trim()) continue;
+      out.push({
+        name: name,
+        yieldMpa: parseFloatRu(tr.querySelector('.st-yield').value, 'сталь ' + (name || (i + 1)) + ', предел текучести'),
+        jointPct: parseFloatRu(tr.querySelector('.st-joint').value, 'сталь ' + (name || (i + 1)) + ', прочность резьбы')
+      });
+    }
+    return out;
+  }
+
+  function readSpo() {
+    var out = [];
+    for (var i = 0; i < spoBody.children.length; i++) {
+      var tr = spoBody.children[i];
+      if (!tr.querySelector('.spo-n').value.trim() && !tr.querySelector('.spo-p').value.trim()) continue;
+      out.push({
+        spo: parseFloatRu(tr.querySelector('.spo-n').value, 'таблица СПО, строка ' + (i + 1) + ', СПО'),
+        pct: parseFloatRu(tr.querySelector('.spo-p').value, 'таблица СПО, строка ' + (i + 1) + ', прочность')
+      });
+    }
+    return out;
+  }
+
+  document.getElementById('pullAddSection').addEventListener('click', function () { addPullSection('Д', '', '', '', 0); });
+  document.getElementById('steelAddRow').addEventListener('click', function () { addSteelRow('', '', '100'); });
+  document.getElementById('spoAddRow').addEventListener('click', function () { addSpoRow('', ''); });
+
   document.getElementById('pullCalcBtn').addEventListener('click', function () {
     pullErr.style.display = 'none';
     try {
-      var d = parseFloatRu(document.getElementById('pD').value, 'наружный диаметр НКТ');
-      var wall = parseFloatRu(document.getElementById('pT').value, 'толщина стенки НКТ');
-      var yieldMpa = parseFloatRu(pYield.value, 'предел текучести стали');
-      var sf = parseFloatRu(document.getElementById('pSF').value, 'коэффициент запаса прочности');
-      var jointPct = parseFloatRu(document.getElementById('pJoint').value, 'прочность резьбового соединения');
-      var len = parseFloatRu(document.getElementById('pLen').value, 'длина колонны');
-      var rho = parseFloatRu(document.getElementById('pRho').value, 'плотность жидкости');
-      var r = computePull({ d: d, wall: wall, yieldMpa: yieldMpa, sf: sf,
-        jointPct: jointPct, length: len, rho: rho });
+      var cableLenText = document.getElementById('pCableLen').value.trim();
+      var cableLength = cableLenText ? parseFloatRu(cableLenText, 'длина кабеля') : null;
+      var opts = {
+        sections: readPullSections(),
+        steels: readSteels(),
+        spoTable: readSpo(),
+        sf: parseFloatRu(document.getElementById('pSF').value, 'коэффициент запаса прочности'),
+        rho: parseFloatRu(document.getElementById('pRho').value, 'плотность жидкости'),
+        packerKg: parseFloatRu(document.getElementById('pPacker').value, 'вес пакера'),
+        espStages: parseFloatRu(document.getElementById('pEspStages').value, 'число ступеней ЭЦН'),
+        espStageKg: parseFloatRu(document.getElementById('pEspStage').value, 'вес одной ступени ЭЦН'),
+        cableEntryKg: parseFloatRu(document.getElementById('pCableEntry').value, 'вес кабельного ввода'),
+        cableKgPerM: parseFloatRu(document.getElementById('pCablePerM').value, 'вес 1 м кабеля'),
+        cableLength: cableLength
+      };
+      var r = computePullAssembly(opts);
       pullOut.textContent = formatPull(r);
     } catch (err) {
       pullOut.textContent = '';
@@ -537,15 +741,28 @@ if (typeof document !== 'undefined') {
   });
 
   document.getElementById('pullClearBtn').addEventListener('click', function () {
-    ['pD', 'pT', 'pLen'].forEach(function (id) { document.getElementById(id).value = ''; });
-    pGrade.value = '380';
-    pYield.value = '380';
-    document.getElementById('pSF').value = '1,5';
-    document.getElementById('pJoint').value = '100';
+    pullSectionsBody.innerHTML = '';
+    addPullSection('Д', '', '', '', 0);
+    steelBody.innerHTML = '';
+    [['Д', '380', '100'], ['К', '500', '100'], ['Е', '550', '100'], ['Л', '650', '100'], ['М', '750', '100']]
+      .forEach(function (r) { addSteelRow(r[0], r[1], r[2]); });
+    spoBody.innerHTML = '';
+    [[0, 100], [4, 95], [10, 85]].forEach(function (r) { addSpoRow(r[0], r[1]); });
+    ['pPacker', 'pEspStages', 'pEspStage', 'pCableEntry', 'pCablePerM', 'pCableLen'].forEach(function (id) {
+      document.getElementById(id).value = '0';
+    });
+    document.getElementById('pCableLen').value = '';
     document.getElementById('pRho').value = '1,0';
+    document.getElementById('pSF').value = '1,5';
     pullOut.textContent = '';
     pullErr.style.display = 'none';
   });
+
+  // Начальная компоновка
+  addPullSection('Д', '73', '5,5', '', 0);
+  [['Д', '380', '100'], ['К', '500', '100'], ['Е', '550', '100'], ['Л', '650', '100'], ['М', '750', '100']]
+    .forEach(function (r) { addSteelRow(r[0], r[1], r[2]); });
+  [[0, 100], [4, 95], [10, 85]].forEach(function (r) { addSpoRow(r[0], r[1]); });
 }
 </script>
 </body>
