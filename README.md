@@ -4,14 +4,14 @@
 
 ## Файлы
 
-- **well_kill.html** — версия для обычных пользователей: открывается двойным кликом в любом браузере, ничего устанавливать не нужно.
-- **well_kill_gui.py** — настольная версия на tkinter (нужен Python 3 с tcl/tk).
+- **glush_general.html** — версия для обычных пользователей: открывается двойным кликом в любом браузере, ничего устанавливать не нужно.
+- **glush_general.py** — настольная версия на tkinter (нужен Python 3 с tcl/tk).
 - **glush1.py / glush2.py** — ранние консольные версии.
 
 ## Запуск
 
-- HTML: скачать `well_kill.html` и открыть в браузере (Chrome, Edge, Firefox, Яндекс).
-- Python: `python well_kill_gui.py`.
+- HTML: скачать `glush_general.html` и открыть в браузере (Chrome, Edge, Firefox, Яндекс).
+- Python: `python glush_general.py`.
 
 ## Что считает
 
