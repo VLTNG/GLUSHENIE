@@ -3,30 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>glush_general — расчёт глушения скважины 146×5,5</title>
+<title>glush_general — расчёт глушения скважины</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background: #eef1f5; color: #1c2733; }
-  .wrap { max-width: 620px; margin: 24px auto; padding: 0 12px; }
-  .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 22px 24px; }
+  .wrap { max-width: 720px; margin: 20px auto; padding: 0 10px 30px; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 20px 20px; margin-bottom: 14px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
-  .sub { color: #667; font-size: 13px; margin-bottom: 18px; }
-  label { display: block; font-size: 14px; margin: 10px 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: #334; }
+  .sub { color: #667; font-size: 13px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; margin: 8px 0 4px; }
   input[type=text] { width: 100%; padding: 8px 10px; font-size: 15px; border: 1px solid #c5ced9; border-radius: 6px; }
   input[type=text]:focus { outline: 2px solid #3b82f6; border-color: transparent; }
-  .row { display: grid; grid-template-columns: 1fr 150px; gap: 8px 12px; align-items: center; }
+  input[type=text]:disabled { background: #f1f3f6; color: #99a; }
+  .row { display: grid; grid-template-columns: 1fr 150px; gap: 6px 12px; align-items: center; }
   .row label { margin: 0; }
-  .hint { font-size: 12px; color: #778; }
-  .paker { margin-top: 14px; padding-top: 10px; border-top: 1px dashed #d5dbe3; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; }
+  th { font-size: 12px; color: #667; font-weight: 600; text-align: left; padding: 4px 4px; }
+  td { padding: 3px 3px; }
+  td input[type=text] { padding: 6px 8px; font-size: 14px; }
+  .del { background: #fbe4e4; color: #a22; border: 0; border-radius: 5px; width: 28px; height: 32px; cursor: pointer; font-size: 16px; }
+  .add { margin-top: 6px; background: #e8eefc; color: #1d4fd7; border: 0; border-radius: 6px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
+  .hint { font-size: 12px; color: #778; margin-top: 6px; }
+  .paker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #d5dbe3; }
   .paker-off { opacity: .45; }
-  .buttons { margin-top: 18px; display: flex; gap: 10px; }
-  button { padding: 9px 18px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; }
-  .calc { background: #2563eb; color: #fff; }
+  .buttons { margin-top: 16px; display: flex; gap: 10px; }
+  .calc { padding: 10px 20px; font-size: 15px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
   .calc:hover { background: #1d4fd7; }
-  .clear { background: #e5e9f0; color: #333; }
-  .clear:hover { background: #d6dce6; }
-  .out { margin-top: 18px; background: #f6f8fa; border: 1px solid #d5dbe3; border-radius: 6px;
-         padding: 14px 16px; font-family: Consolas, "Courier New", monospace; font-size: 14px; white-space: pre-wrap; line-height: 1.55; }
+  .clear { padding: 10px 20px; font-size: 15px; background: #e5e9f0; color: #333; border: 0; border-radius: 6px; cursor: pointer; }
+  .out { margin-top: 16px; background: #f6f8fa; border: 1px solid #d5dbe3; border-radius: 6px;
+         padding: 14px 16px; font-family: Consolas, "Courier New", monospace; font-size: 13.5px; white-space: pre-wrap; line-height: 1.55; }
   .out:empty { display: none; }
   .err { margin-top: 14px; background: #fdecec; border: 1px solid #f3b3b3; color: #9b1c1c;
          border-radius: 6px; padding: 10px 14px; font-size: 14px; display: none; white-space: pre-wrap; }
@@ -36,8 +42,9 @@
 <div class="wrap">
   <div class="card">
     <h1>Расчёт плотности и объёма жидкости глушения</h1>
-    <div class="sub">Эксплуатационная колонна 146 мм, толщина стенки 5,5 мм</div>
+    <div class="sub">Объёмы считаются по геометрии: диаметр и толщина стенки колонны и НКТ, секции колонны по глубине</div>
 
+    <h2>Скважина и пласт</h2>
     <div class="row">
       <label for="a">Интервал верхних перфораций (верх), м</label>
       <input type="text" id="a" inputmode="decimal" placeholder="напр. 2500">
@@ -53,9 +60,34 @@
       <input type="text" id="f" inputmode="decimal" placeholder="0–100">
       <label for="q">Искусственный забой, м</label>
       <input type="text" id="q" inputmode="decimal" placeholder="напр. 2600">
-      <label for="o">Глубина спуска насоса, м</label>
+      <label for="o">Глубина спуска насоса (НКТ), м</label>
       <input type="text" id="o" inputmode="decimal" placeholder="напр. 1800">
     </div>
+  </div>
+
+  <div class="card">
+    <h2>Эксплуатационная колонна — секции по глубине</h2>
+    <table id="casingTable">
+      <thead>
+        <tr>
+          <th>От, м</th><th>До, м</th><th>Наружный Ø, мм</th><th>Стенка, мм</th><th>Внутр. Ø, мм</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="casingBody"></tbody>
+    </table>
+    <button class="add" id="addRow" type="button">+ Добавить секцию</button>
+    <div class="hint">Секции должны покрывать глубину от 0 до забоя без разрывов и наложений. Внутренний диаметр считается сам: наружный − 2 × стенка.</div>
+  </div>
+
+  <div class="card">
+    <h2>НКТ (насосно-компрессорные трубы)</h2>
+    <div class="row">
+      <label for="tubD">Наружный диаметр НКТ, мм</label>
+      <input type="text" id="tubD" inputmode="decimal" placeholder="напр. 73">
+      <label for="tubW">Толщина стенки НКТ, мм</label>
+      <input type="text" id="tubW" inputmode="decimal" placeholder="напр. 5,5">
+    </div>
+    <div class="hint">Длина НКТ равна глубине спуска насоса. Внутренний объём трубы и объём затрубья считаются из этих размеров.</div>
 
     <div class="paker">
       <label style="display:flex; align-items:center; gap:8px; margin:0;">
@@ -68,8 +100,8 @@
     </div>
 
     <div class="buttons">
-      <button class="calc" id="calcBtn">Рассчитать</button>
-      <button class="clear" id="clearBtn">Очистить</button>
+      <button class="calc" id="calcBtn" type="button">Рассчитать</button>
+      <button class="clear" id="clearBtn" type="button">Очистить</button>
     </div>
     <div class="err" id="err"></div>
     <div class="out" id="out"></div>
@@ -77,13 +109,10 @@
 </div>
 
 <script>
-// Константы методики
-var L_PER_M_OPEN_HOLE = 13.6;  // интервал от насоса до забоя (q - o)
-var L_PER_M_TUBING = 3.0;      // внутри НКТ
-var L_PER_M_ANNULUS = 9.5;     // затрубное пространство
 var HYDRO_COEFF = 0.00981;     // МПа на 1 м при плотности 1 г/см3
 var DENSITY_WATER = 0.86;
 var DENSITY_OIL = 1.02;
+var PI = Math.PI;
 
 function parseFloatRu(text, name) {
   text = String(text).trim().replace(',', '.');
@@ -93,53 +122,135 @@ function parseFloatRu(text, name) {
   return v;
 }
 
-function compute(a, b, c, d, e, f, q, o, pakerDepth) {
+// Площадь круга, мм -> м2
+function areaMm2(dMm) {
+  var d = dMm / 1000;
+  return PI * d * d / 4;
+}
+
+function validateSections(sections, needDepth) {
+  if (!sections.length) throw new Error('Добавьте хотя бы одну секцию эксплуатационной колонны.');
+  var sorted = sections.slice().sort(function (x, y) { return x.from - y.from; });
+  for (var i = 0; i < sorted.length; i++) {
+    var s = sorted[i];
+    if (s.to <= s.from) throw new Error('Секция ' + (i + 1) + ': глубина «до» должна быть больше «от».');
+    if (s.wall <= 0 || s.dOut <= 0) throw new Error('Секция ' + (i + 1) + ': диаметр и стенка должны быть больше нуля.');
+    if (s.dOut - 2 * s.wall <= 0) throw new Error('Секция ' + (i + 1) + ': толщина стенки больше радиуса трубы.');
+    if (i === 0 && s.from > 0) throw new Error('Секция 1 должна начинаться с глубины 0 м.');
+    if (i > 0) {
+      var prev = sorted[i - 1];
+      if (s.from > prev.to + 0.001)
+        throw new Error('Разрыв между секциями: ' + prev.to + '–' + s.from + ' м.');
+      if (s.from < prev.to - 0.001)
+        throw new Error('Секции перекрываются: ' + s.from + '–' + prev.to + ' м.');
+    }
+  }
+  var last = sorted[sorted.length - 1];
+  if (last.to < needDepth - 0.001)
+    throw new Error('Последняя секция заканчивается на ' + last.to + ' м, а нужна глубина ' +
+      (needDepth % 1 ? needDepth.toFixed(1) : needDepth) + ' м (до забоя).');
+  return sorted;
+}
+
+// Объём кольца между внутренней стенкой колонны и наружной стенкой НКТ на интервале [z1, z2], м3
+function annulusVolume(sortedSections, z1, z2, tubingOuterArea) {
+  var vol = 0;
+  for (var i = 0; i < sortedSections.length; i++) {
+    var s = sortedSections[i];
+    var lo = Math.max(s.from, z1);
+    var hi = Math.min(s.to, z2);
+    if (hi > lo) vol += (areaMm2(s.dOut - 2 * s.wall) - tubingOuterArea) * (hi - lo);
+  }
+  return vol;
+}
+
+// Объём внутри колонны (без НКТ) на интервале [z1, z2], м3
+function casingVolume(sortedSections, z1, z2) {
+  var vol = 0;
+  for (var i = 0; i < sortedSections.length; i++) {
+    var s = sortedSections[i];
+    var lo = Math.max(s.from, z1);
+    var hi = Math.min(s.to, z2);
+    if (hi > lo) vol += areaMm2(s.dOut - 2 * s.wall) * (hi - lo);
+  }
+  return vol;
+}
+
+function compute(opts) {
+  var a = opts.a, b = opts.b, c = opts.c, d = opts.d, e = opts.e, f = opts.f, q = opts.q, o = opts.o;
   if (f < 0 || f > 100) throw new Error('Процент обводнённости должен быть от 0 до 100.');
   var avgPerforation = (a + b) / 2;
   var h = avgPerforation - c;
   if (h <= 0) throw new Error('Глубина перфораций (средняя минус удлинение) должна быть больше нуля.');
   if (q <= 0 || o <= 0) throw new Error('Забой и глубина спуска насоса должны быть больше нуля.');
   if (q < o) throw new Error('Забой не может быть меньше глубины спуска насоса.');
-  if (pakerDepth !== null && (pakerDepth <= 0 || pakerDepth >= o))
+  var paker = opts.pakerDepth;
+  if (paker !== null && (paker <= 0 || paker >= o))
     throw new Error('Глубина установки пакера должна быть больше 0 и меньше глубины спуска насоса.');
+  if (opts.tubD <= 0 || opts.tubW <= 0) throw new Error('Диаметр и стенка НКТ должны быть больше нуля.');
+  if (opts.tubD - 2 * opts.tubW <= 0) throw new Error('Стенка НКТ больше радиуса трубы.');
+
+  var sorted = validateSections(opts.sections, Math.max(q, o));
+  var tubOuterArea = areaMm2(opts.tubD);
+  var tubInnerArea = areaMm2(opts.tubD - 2 * opts.tubW);
+
+  // Проверка: НКТ должна пройти внутри колонны по всей глубине спуска
+  for (var i = 0; i < sorted.length; i++) {
+    var s = sorted[i];
+    if (Math.min(s.to, o) > s.from && s.dOut - 2 * s.wall <= opts.tubD)
+      throw new Error('Секция ' + (i + 1) + ' (внутр. Ø ' + (s.dOut - 2 * s.wall).toFixed(1) +
+        ' мм) уже НКТ (' + opts.tubD + ' мм) на глубине до ' + Math.min(s.to, o) + ' м.');
+  }
 
   var density = DENSITY_WATER + (DENSITY_OIL - DENSITY_WATER) * f / 100;
   var staticPressure = (h - d) * density * HYDRO_COEFF + e;
   var hydroPressure = h * density * HYDRO_COEFF;
-  var openHoleVol = (q - o) * L_PER_M_OPEN_HOLE / 1000;
-  var tubingVol = o * L_PER_M_TUBING / 1000;
+
+  var tubingVol = tubInnerArea * o;
+  var casingBelowPump = casingVolume(sorted, o, q);
+  var totalAnnulus = annulusVolume(sorted, 0, o, tubOuterArea);
+
   var r = {
     density: density,
     staticPressure: staticPressure,
     hydroPressure: hydroPressure,
-    withPaker: pakerDepth !== null
+    tubingVol: tubingVol,
+    casingBelowPump: casingBelowPump,
+    totalAnnulus: totalAnnulus,
+    withPaker: paker !== null
   };
+
   if (r.withPaker) {
-    var annulusAbovePaker = (o - pakerDepth) * L_PER_M_ANNULUS / 1000;
-    r.firstCycle = openHoleVol + tubingVol + annulusAbovePaker;
-    r.secondCycle = pakerDepth * L_PER_M_ANNULUS / 1000 + tubingVol;
+    var annulusAbovePaker = annulusVolume(sorted, paker, o, tubOuterArea);
+    var annulusBelowPaker = annulusVolume(sorted, 0, paker, tubOuterArea);
+    r.firstCycle = casingBelowPump + tubingVol + annulusAbovePaker;
+    r.secondCycle = annulusBelowPaker + tubingVol;
     r.total = r.firstCycle + r.secondCycle;
   } else {
-    var annulusFull = o * L_PER_M_ANNULUS / 1000;
-    r.volumeOneCycle = openHoleVol + tubingVol + annulusFull;
+    r.volumeOneCycle = tubingVol + totalAnnulus + casingBelowPump;
   }
   return r;
 }
 
+function fmt(n) { return n.toFixed(2); }
+
 function formatResult(r) {
   var lines = [
-    'Плотность жидкости глушения:            ' + r.density.toFixed(2) + ' г/см³',
-    'Пластовое давление:                     ' + r.staticPressure.toFixed(2) + ' МПа',
-    'Гидростатическое давление столба:       ' + r.hydroPressure.toFixed(2) + ' МПа'
+    'Плотность жидкости глушения:            ' + fmt(r.density) + ' г/см³',
+    'Пластовое давление:                     ' + fmt(r.staticPressure) + ' МПа',
+    'Гидростатическое давление столба:       ' + fmt(r.hydroPressure) + ' МПа',
+    '',
+    'Справочно, объёмы по геометрии:',
+    '  внутри НКТ:                           ' + fmt(r.tubingVol) + ' м³',
+    '  затрубье до насоса:                   ' + fmt(r.totalAnnulus) + ' м³',
+    '  колонна ниже насоса:                  ' + fmt(r.casingBelowPump) + ' м³'
   ];
   if (r.withPaker) {
-    lines.push('');
-    lines.push('Объём 1-го цикла:                      ' + r.firstCycle.toFixed(2) + ' м³');
-    lines.push('Объём 2-го цикла (после срыва пакера):  ' + r.secondCycle.toFixed(2) + ' м³');
-    lines.push('Общий объём с пакером:                 ' + r.total.toFixed(2) + ' м³');
+    lines.push('', 'Объём 1-го цикла:                      ' + fmt(r.firstCycle) + ' м³',
+      'Объём 2-го цикла (после срыва пакера):  ' + fmt(r.secondCycle) + ' м³',
+      'Общий объём с пакером:                 ' + fmt(r.total) + ' м³');
   } else {
-    lines.push('');
-    lines.push('Объём жидкости для глушения 1 циклом:  ' + r.volumeOneCycle.toFixed(2) + ' м³');
+    lines.push('', 'Объём жидкости для глушения 1 циклом:  ' + fmt(r.volumeOneCycle) + ' м³');
   }
   return lines.join('\n');
 }
@@ -147,21 +258,66 @@ function formatResult(r) {
 // Интерфейс
 if (typeof document !== 'undefined') {
   var labels = {
-    a: 'интервал верхних перфораций',
-    b: 'интервал нижних перфораций',
-    c: 'удлинение на средний интервал',
-    d: 'статический уровень',
-    e: 'избыточное давление',
-    f: 'обводнённость',
-    q: 'искусственный забой',
-    o: 'глубина спуска насоса'
+    a: 'интервал верхних перфораций', b: 'интервал нижних перфораций',
+    c: 'удлинение на средний интервал', d: 'статический уровень',
+    e: 'избыточное давление', f: 'обводнённость', q: 'искусственный забой',
+    o: 'глубина спуска насоса', tubD: 'наружный диаметр НКТ', tubW: 'толщина стенки НКТ'
   };
-  var ids = ['a', 'b', 'c', 'd', 'e', 'f', 'q', 'o', 'paker'];
   var hasPakerEl = document.getElementById('hasPaker');
   var pakerInput = document.getElementById('paker');
   var pakerRow = document.getElementById('pakerRow');
   var errBox = document.getElementById('err');
   var outBox = document.getElementById('out');
+  var body = document.getElementById('casingBody');
+
+  function addRow(from, to, dOut, wall) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><input type="text" inputmode="decimal" class="f-from" placeholder="0"></td>' +
+      '<td><input type="text" inputmode="decimal" class="f-to" placeholder="2000"></td>' +
+      '<td><input type="text" inputmode="decimal" class="f-d" placeholder="146"></td>' +
+      '<td><input type="text" inputmode="decimal" class="f-w" placeholder="5,5"></td>' +
+      '<td class="calc-id" style="font-size:13px;color:#445;">—</td>' +
+      '<td><button type="button" class="del" title="Удалить секцию">×</button></td>';
+    body.appendChild(tr);
+    var inputs = tr.querySelectorAll('input');
+    inputs[0].value = from !== undefined ? from : '';
+    inputs[1].value = to !== undefined ? to : '';
+    inputs[2].value = dOut !== undefined ? dOut : '';
+    inputs[3].value = wall !== undefined ? wall : '';
+    function updateId() {
+      var d = Number(inputs[2].value.replace(',', '.'));
+      var w = Number(inputs[3].value.replace(',', '.'));
+      tr.querySelector('.calc-id').textContent = (isFinite(d) && isFinite(w) && d - 2 * w > 0)
+        ? (d - 2 * w).toFixed(1) : '—';
+    }
+    inputs[2].addEventListener('input', updateId);
+    inputs[3].addEventListener('input', updateId);
+    tr.querySelector('.del').addEventListener('click', function () {
+      if (body.children.length > 1) body.removeChild(tr);
+    });
+    updateId();
+  }
+
+  function readSections() {
+    var out = [];
+    for (var i = 0; i < body.children.length; i++) {
+      var tr = body.children[i];
+      var f = ['f-from', 'f-to', 'f-d', 'f-w'];
+      var any = false;
+      for (var k = 0; k < f.length; k++) {
+        if (tr.querySelector('.' + f[k]).value.trim()) any = true;
+      }
+      if (!any) continue;
+      out.push({
+        from: parseFloatRu(tr.querySelector('.f-from').value, 'секция ' + (i + 1) + ', от'),
+        to: parseFloatRu(tr.querySelector('.f-to').value, 'секция ' + (i + 1) + ', до'),
+        dOut: parseFloatRu(tr.querySelector('.f-d').value, 'секция ' + (i + 1) + ', наружный диаметр'),
+        wall: parseFloatRu(tr.querySelector('.f-w').value, 'секция ' + (i + 1) + ', стенка')
+      });
+    }
+    return out;
+  }
 
   hasPakerEl.addEventListener('change', function () {
     pakerInput.disabled = !hasPakerEl.checked;
@@ -169,15 +325,29 @@ if (typeof document !== 'undefined') {
     if (!hasPakerEl.checked) pakerInput.value = '';
   });
 
+  document.getElementById('addRow').addEventListener('click', function () {
+    var rows = body.children;
+    var prevTo = '';
+    if (rows.length) {
+      prevTo = rows[rows.length - 1].querySelector('.f-to').value.trim();
+    }
+    addRow(prevTo, '', '', '');
+  });
+
   document.getElementById('calcBtn').addEventListener('click', function () {
     errBox.style.display = 'none';
     try {
+      var ids = ['a', 'b', 'c', 'd', 'e', 'f', 'q', 'o', 'tubD', 'tubW'];
       var v = {};
-      for (var i = 0; i < ids.length - 1; i++) {
+      for (var i = 0; i < ids.length; i++) {
         v[ids[i]] = parseFloatRu(document.getElementById(ids[i]).value, labels[ids[i]]);
       }
       var paker = hasPakerEl.checked ? parseFloatRu(pakerInput.value, 'глубина установки пакера') : null;
-      var r = compute(v.a, v.b, v.c, v.d, v.e, v.f, v.q, v.o, paker);
+      var opts = {
+        a: v.a, b: v.b, c: v.c, d: v.d, e: v.e, f: v.f, q: v.q, o: v.o,
+        tubD: v.tubD, tubW: v.tubW, pakerDepth: paker, sections: readSections()
+      };
+      var r = compute(opts);
       outBox.textContent = formatResult(r);
     } catch (err) {
       outBox.textContent = '';
@@ -187,12 +357,19 @@ if (typeof document !== 'undefined') {
   });
 
   document.getElementById('clearBtn').addEventListener('click', function () {
-    for (var j = 0; j < ids.length; j++) document.getElementById(ids[j]).value = '';
+    ['a', 'b', 'c', 'd', 'e', 'f', 'q', 'o', 'tubD', 'tubW', 'paker'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
     hasPakerEl.checked = false;
     hasPakerEl.dispatchEvent(new Event('change'));
+    body.innerHTML = '';
+    addRow('', '', '', '');
     outBox.textContent = '';
     errBox.style.display = 'none';
   });
+
+  // Начальная строка секции
+  addRow(0, '', 146, 5.5);
 }
 </script>
 </body>
