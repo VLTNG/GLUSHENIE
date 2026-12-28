@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расчёт глушения скважины 146×5,5</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; background: #eef1f5; color: #1c2733; }
+  .wrap { max-width: 620px; margin: 24px auto; padding: 0 12px; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.08); padding: 22px 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #667; font-size: 13px; margin-bottom: 18px; }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; }
+  input[type=text] { width: 100%; padding: 8px 10px; font-size: 15px; border: 1px solid #c5ced9; border-radius: 6px; }
+  input[type=text]:focus { outline: 2px solid #3b82f6; border-color: transparent; }
+  .row { display: grid; grid-template-columns: 1fr 150px; gap: 8px 12px; align-items: center; }
+  .row label { margin: 0; }
+  .hint { font-size: 12px; color: #778; }
+  .paker { margin-top: 14px; padding-top: 10px; border-top: 1px dashed #d5dbe3; }
+  .paker-off { opacity: .45; }
+  .buttons { margin-top: 18px; display: flex; gap: 10px; }
+  button { padding: 9px 18px; font-size: 15px; border: 0; border-radius: 6px; cursor: pointer; }
+  .calc { background: #2563eb; color: #fff; }
+  .calc:hover { background: #1d4fd7; }
+  .clear { background: #e5e9f0; color: #333; }
+  .clear:hover { background: #d6dce6; }
+  .out { margin-top: 18px; background: #f6f8fa; border: 1px solid #d5dbe3; border-radius: 6px;
+         padding: 14px 16px; font-family: Consolas, "Courier New", monospace; font-size: 14px; white-space: pre-wrap; line-height: 1.55; }
+  .out:empty { display: none; }
+  .err { margin-top: 14px; background: #fdecec; border: 1px solid #f3b3b3; color: #9b1c1c;
+         border-radius: 6px; padding: 10px 14px; font-size: 14px; display: none; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Расчёт плотности и объёма жидкости глушения</h1>
+    <div class="sub">Эксплуатационная колонна 146 мм, толщина стенки 5,5 мм</div>
+
+    <div class="row">
+      <label for="a">Интервал верхних перфораций (верх), м</label>
+      <input type="text" id="a" inputmode="decimal" placeholder="напр. 2500">
+      <label for="b">Интервал нижних перфораций (низ), м</label>
+      <input type="text" id="b" inputmode="decimal" placeholder="напр. 2700">
+      <label for="c">Удлинение на средний интервал перфораций, м</label>
+      <input type="text" id="c" inputmode="decimal" placeholder="напр. 100">
+      <label for="d">Статический уровень в скважине, м</label>
+      <input type="text" id="d" inputmode="decimal" placeholder="напр. 1200">
+      <label for="e">Избыточное давление / в затрубном пространстве, МПа</label>
+      <input type="text" id="e" inputmode="decimal" placeholder="напр. 5">
+      <label for="f">Обводнённость продукции, %</label>
+      <input type="text" id="f" inputmode="decimal" placeholder="0–100">
+      <label for="q">Искусственный забой, м</label>
+      <input type="text" id="q" inputmode="decimal" placeholder="напр. 2600">
+      <label for="o">Глубина спуска насоса, м</label>
+      <input type="text" id="o" inputmode="decimal" placeholder="напр. 1800">
+    </div>
+
+    <div class="paker">
+      <label style="display:flex; align-items:center; gap:8px; margin:0;">
+        <input type="checkbox" id="hasPaker" style="width:16px; height:16px;"> В скважине есть пакер
+      </label>
+      <div class="row paker-off" id="pakerRow" style="margin-top:8px;">
+        <label for="paker">Глубина установки пакера, м</label>
+        <input type="text" id="paker" inputmode="decimal" disabled placeholder="напр. 1500">
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="calc" id="calcBtn">Рассчитать</button>
+      <button class="clear" id="clearBtn">Очистить</button>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="out" id="out"></div>
+  </div>
+</div>
+
+<script>
+// Константы методики
+var L_PER_M_OPEN_HOLE = 13.6;  // интервал от насоса до забоя (q - o)
+var L_PER_M_TUBING = 3.0;      // внутри НКТ
+var L_PER_M_ANNULUS = 9.5;     // затрубное пространство
+var HYDRO_COEFF = 0.00981;     // МПа на 1 м при плотности 1 г/см3
+var DENSITY_WATER = 0.86;
+var DENSITY_OIL = 1.02;
+
+function parseFloatRu(text, name) {
+  text = String(text).trim().replace(',', '.');
+  if (!text) throw new Error('Не заполнено поле «' + name + '».');
+  var v = Number(text);
+  if (!isFinite(v)) throw new Error('Поле «' + name + '»: введите число (например, 2450 или 12,5).');
+  return v;
+}
+
+function compute(a, b, c, d, e, f, q, o, pakerDepth) {
+  if (f < 0 || f > 100) throw new Error('Процент обводнённости должен быть от 0 до 100.');
+  var avgPerforation = (a + b) / 2;
+  var h = avgPerforation - c;
+  if (h <= 0) throw new Error('Глубина перфораций (средняя минус удлинение) должна быть больше нуля.');
+  if (q <= 0 || o <= 0) throw new Error('Забой и глубина спуска насоса должны быть больше нуля.');
+  if (q < o) throw new Error('Забой не может быть меньше глубины спуска насоса.');
+  if (pakerDepth !== null && (pakerDepth <= 0 || pakerDepth >= o))
+    throw new Error('Глубина установки пакера должна быть больше 0 и меньше глубины спуска насоса.');
+
+  var density = DENSITY_WATER + (DENSITY_OIL - DENSITY_WATER) * f / 100;
+  var staticPressure = (h - d) * density * HYDRO_COEFF + e;
+  var hydroPressure = h * density * HYDRO_COEFF;
+  var openHoleVol = (q - o) * L_PER_M_OPEN_HOLE / 1000;
+  var tubingVol = o * L_PER_M_TUBING / 1000;
+  var r = {
+    density: density,
+    staticPressure: staticPressure,
+    hydroPressure: hydroPressure,
+    withPaker: pakerDepth !== null
+  };
+  if (r.withPaker) {
+    var annulusAbovePaker = (o - pakerDepth) * L_PER_M_ANNULUS / 1000;
+    r.firstCycle = openHoleVol + tubingVol + annulusAbovePaker;
+    r.secondCycle = pakerDepth * L_PER_M_ANNULUS / 1000 + tubingVol;
+    r.total = r.firstCycle + r.secondCycle;
+  } else {
+    var annulusFull = o * L_PER_M_ANNULUS / 1000;
+    r.volumeOneCycle = openHoleVol + tubingVol + annulusFull;
+  }
+  return r;
+}
+
+function formatResult(r) {
+  var lines = [
+    'Плотность жидкости глушения:            ' + r.density.toFixed(2) + ' г/см³',
+    'Пластовое давление:                     ' + r.staticPressure.toFixed(2) + ' МПа',
+    'Гидростатическое давление столба:       ' + r.hydroPressure.toFixed(2) + ' МПа'
+  ];
+  if (r.withPaker) {
+    lines.push('');
+    lines.push('Объём 1-го цикла:                      ' + r.firstCycle.toFixed(2) + ' м³');
+    lines.push('Объём 2-го цикла (после срыва пакера):  ' + r.secondCycle.toFixed(2) + ' м³');
+    lines.push('Общий объём с пакером:                 ' + r.total.toFixed(2) + ' м³');
+  } else {
+    lines.push('');
+    lines.push('Объём жидкости для глушения 1 циклом:  ' + r.volumeOneCycle.toFixed(2) + ' м³');
+  }
+  return lines.join('\n');
+}
+
+// Интерфейс
+if (typeof document !== 'undefined') {
+  var labels = {
+    a: 'интервал верхних перфораций',
+    b: 'интервал нижних перфораций',
+    c: 'удлинение на средний интервал',
+    d: 'статический уровень',
+    e: 'избыточное давление',
+    f: 'обводнённость',
+    q: 'искусственный забой',
+    o: 'глубина спуска насоса'
+  };
+  var ids = ['a', 'b', 'c', 'd', 'e', 'f', 'q', 'o', 'paker'];
+  var hasPakerEl = document.getElementById('hasPaker');
+  var pakerInput = document.getElementById('paker');
+  var pakerRow = document.getElementById('pakerRow');
+  var errBox = document.getElementById('err');
+  var outBox = document.getElementById('out');
+
+  hasPakerEl.addEventListener('change', function () {
+    pakerInput.disabled = !hasPakerEl.checked;
+    pakerRow.classList.toggle('paker-off', !hasPakerEl.checked);
+    if (!hasPakerEl.checked) pakerInput.value = '';
+  });
+
+  document.getElementById('calcBtn').addEventListener('click', function () {
+    errBox.style.display = 'none';
+    try {
+      var v = {};
+      for (var i = 0; i < ids.length - 1; i++) {
+        v[ids[i]] = parseFloatRu(document.getElementById(ids[i]).value, labels[ids[i]]);
+      }
+      var paker = hasPakerEl.checked ? parseFloatRu(pakerInput.value, 'глубина установки пакера') : null;
+      var r = compute(v.a, v.b, v.c, v.d, v.e, v.f, v.q, v.o, paker);
+      outBox.textContent = formatResult(r);
+    } catch (err) {
+      outBox.textContent = '';
+      errBox.textContent = err.message;
+      errBox.style.display = 'block';
+    }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    for (var j = 0; j < ids.length; j++) document.getElementById(ids[j]).value = '';
+    hasPakerEl.checked = false;
+    hasPakerEl.dispatchEvent(new Event('change'));
+    outBox.textContent = '';
+    errBox.style.display = 'none';
+  });
+}
+</script>
+</body>
+</html>
